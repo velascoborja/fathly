@@ -12,6 +12,7 @@ import {
   type DragEvent,
   type ReactNode,
 } from "react"
+import { ArrowRightIcon, Loader2Icon } from "lucide-react"
 import { toast } from "sonner"
 
 import { TableRow } from "@/components/ui/table"
@@ -37,10 +38,13 @@ function serverPointer() {
 }
 
 type DraggedCommitment = { id: string; category: string }
+type PendingMove = { id: string; targetCategory: string }
 type DragContext = {
   enabled: boolean
   isPending: boolean
   dragged: DraggedCommitment | null
+  pendingMove: PendingMove | null
+  movingLabel: (category: string) => string
   targetCategory: string | null
   instructionId: string
   startDrag: (item: DraggedCommitment, event: DragEvent<HTMLTableRowElement>) => void
@@ -60,7 +64,7 @@ export function CommitmentCategoryDragProvider({
 }: {
   children: ReactNode
   canEdit: boolean
-  labels: Pick<(typeof dictionaries)[Locale]["actions"], "moveCommitmentHint" | "movingCommitment" | "commitmentMoved" | "moveCommitmentError">
+  labels: Pick<(typeof dictionaries)[Locale]["actions"], "moveCommitmentHint" | "movingCommitment" | "movingCommitmentTo" | "commitmentMoved" | "moveCommitmentError">
   moveAction: (id: string, targetCategory: string) => Promise<void>
 }) {
   const desktopPointer = useSyncExternalStore(subscribePointer, hasDesktopPointer, serverPointer)
@@ -70,6 +74,8 @@ export function CommitmentCategoryDragProvider({
   const draggedRef = useRef<DraggedCommitment | null>(null)
   const [targetCategory, setTargetCategory] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
+  const [lastMove, setLastMove] = useState<PendingMove | null>(null)
+  const pendingMove = isPending ? lastMove : null
   const savingRef = useRef(false)
 
   function endDrag() {
@@ -87,6 +93,8 @@ export function CommitmentCategoryDragProvider({
     enabled,
     isPending,
     dragged,
+    pendingMove,
+    movingLabel: (category) => labels.movingCommitmentTo.replace("{category}", category),
     targetCategory,
     instructionId,
     startDrag(item, event) {
@@ -117,12 +125,14 @@ export function CommitmentCategoryDragProvider({
       event.stopPropagation()
       savingRef.current = true
       endDrag()
+      setLastMove({ id: item.id, targetCategory: category })
+      const toastId = toast.loading(labels.movingCommitmentTo.replace("{category}", category))
       startTransition(async () => {
         try {
           await moveAction(item.id, category)
-          toast.success(labels.commitmentMoved.replace("{category}", category))
+          toast.success(labels.commitmentMoved.replace("{category}", category), { id: toastId })
         } catch (error) {
-          toast.error(error instanceof Error ? error.message : labels.moveCommitmentError)
+          toast.error(error instanceof Error ? error.message : labels.moveCommitmentError, { id: toastId })
         } finally {
           savingRef.current = false
         }
@@ -157,14 +167,22 @@ export function DraggableCommitmentRow({
   const blockedRef = useRef(false)
   const enabled = Boolean(context?.enabled && !context.isPending)
   const dragging = context?.dragged?.id === commitmentId
+  const moving = context?.pendingMove?.id === commitmentId
 
   return (
     <TableRow
       {...props}
+      aria-busy={moving || undefined}
       aria-describedby={enabled ? context?.instructionId : props["aria-describedby"]}
-      className={cn(className, enabled && "cursor-grab active:cursor-grabbing", dragging && "opacity-40")}
+      className={cn(
+        className,
+        enabled && "cursor-grab active:cursor-grabbing",
+        dragging && "opacity-40",
+        moving && "cursor-progress opacity-60 transition-opacity"
+      )}
       data-commitment-id={commitmentId}
       data-dragging={dragging || undefined}
+      data-moving={moving || undefined}
       draggable={enabled}
       onPointerDownCapture={(event) => {
         onPointerDownCapture?.(event)
@@ -188,13 +206,33 @@ export function DraggableCommitmentRow({
   )
 }
 
+export function CommitmentMoveStatus({ commitmentId }: { commitmentId: string }) {
+  const context = useContext(CommitmentDragContext)
+  const target = context?.pendingMove?.id === commitmentId ? context.pendingMove.targetCategory : null
+  if (!context || !target) return null
+
+  return (
+    <span
+      aria-label={context.movingLabel(target)}
+      className="inline-flex min-w-0 shrink items-center gap-1 rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
+      role="status"
+    >
+      <Loader2Icon aria-hidden="true" className="size-3 shrink-0 animate-spin motion-reduce:animate-none" />
+      <ArrowRightIcon aria-hidden="true" className="size-3 shrink-0" />
+      <span aria-hidden="true" className="truncate">{target}</span>
+    </span>
+  )
+}
+
 export function useCommitmentCategoryDrop(category: string, acceptDrop: boolean) {
   const context = useContext(CommitmentDragContext)
   const enabled = acceptDrop && context?.enabled
+  const receiving = Boolean(acceptDrop && context?.pendingMove?.targetCategory === category)
 
   return {
     "data-category-drop-target": enabled ? category : undefined,
     "data-drop-active": enabled && context?.targetCategory === category || undefined,
+    "data-drop-pending": receiving || undefined,
     onDragOver: enabled ? (event: DragEvent<HTMLTableRowElement>) => context.overCategory(category, event) : undefined,
     onDragLeave: enabled ? (event: DragEvent<HTMLTableRowElement>) => context.leaveCategory(category, event) : undefined,
     onDrop: enabled ? (event: DragEvent<HTMLTableRowElement>) => context.dropCategory(category, event) : undefined,

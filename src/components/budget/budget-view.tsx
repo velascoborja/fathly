@@ -15,7 +15,7 @@ import { AnnualProratedIndicator } from "@/components/budget/annual-prorated-ind
 import { BudgetRowActions, BudgetRowContextMenu } from "@/components/budget/budget-row-actions"
 import { CategoryRenameDialog } from "@/components/budget/category-rename-dialog"
 import { CollapsibleCategoryGroup } from "@/components/budget/collapsible-category-group"
-import { CommitmentCategoryDragProvider, DraggableCommitmentRow } from "@/components/budget/commitment-category-drag"
+import { CommitmentCategoryDragProvider, CommitmentMoveStatus, DraggableCommitmentRow } from "@/components/budget/commitment-category-drag"
 import { CommitmentChart } from "@/components/budget/commitment-chart"
 import { ItemizedAmountIndicator } from "@/components/budget/itemized-amount-indicator"
 import { CoverageProgress } from "@/components/budget/coverage-progress"
@@ -398,6 +398,7 @@ function OutflowTable({
       labels={{
         moveCommitmentHint: dictionary.actions.moveCommitmentHint,
         movingCommitment: dictionary.actions.movingCommitment,
+        movingCommitmentTo: dictionary.actions.movingCommitmentTo,
         commitmentMoved: dictionary.actions.commitmentMoved,
         moveCommitmentError: dictionary.actions.moveCommitmentError,
       }}
@@ -460,7 +461,10 @@ function OutflowTable({
                           className={cn("hover:[&>td]:bg-muted/35", commitmentIndex === group.commitments.length - 1 ? "border-b-0" : undefined)}
                         >
                           <TableCell className="min-w-0 overflow-hidden pl-6 font-medium max-sm:pl-2">
-                            <CommitmentName commitment={commitment} dictionary={dictionary} />
+                            <span className="flex min-w-0 items-center gap-2">
+                              <CommitmentName commitment={commitment} dictionary={dictionary} />
+                              <CommitmentMoveStatus commitmentId={commitment.id} />
+                            </span>
                           </TableCell>
                           <TableCell className="w-28 pr-1 text-right font-mono font-semibold whitespace-nowrap max-sm:w-18 max-sm:text-sm">
                             {formatWholeCurrency(commitment.monthlyAmountCents, locale)}

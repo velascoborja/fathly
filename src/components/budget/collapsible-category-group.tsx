@@ -1,6 +1,6 @@
 "use client"
 
-import { ChevronDownIcon } from "lucide-react"
+import { ChevronDownIcon, Loader2Icon } from "lucide-react"
 import { type ReactNode, useId, useState } from "react"
 
 import { useCategoryExpansion } from "@/components/budget/collapsible-category-list"
@@ -44,6 +44,7 @@ export function CollapsibleCategoryGroup({
   const expansion = useCategoryExpansion()
   const expanded = expansion ? !expansion.collapsed.has(category) : locallyExpanded
   const dropTarget = useCommitmentCategoryDrop(category, acceptCommitmentDrop)
+  const receivingDrop = Boolean(dropTarget["data-drop-pending"])
   const toggleLabel = `${expanded ? collapseLabel : expandLabel} ${category}`
   const hasCategoryActionInTotal = Boolean(actionColumn && categoryAction)
   const totalColSpan = actionColumn ? 2 + extraTrailingCells : 1
@@ -55,7 +56,7 @@ export function CollapsibleCategoryGroup({
       <TableRow
         {...dropTarget}
         aria-expanded={expanded}
-        className="fathly-row-hover-transparent border-0 bg-transparent data-[drop-active=true]:-outline-offset-2 data-[drop-active=true]:outline-2 data-[drop-active=true]:outline-primary data-[drop-active=true]:[&>td]:bg-primary/15"
+        className="fathly-row-hover-transparent border-0 bg-transparent data-[drop-active=true]:-outline-offset-2 data-[drop-active=true]:outline-2 data-[drop-active=true]:outline-primary data-[drop-active=true]:[&>td]:bg-primary/15 data-[drop-pending=true]:-outline-offset-2 data-[drop-pending=true]:outline-2 data-[drop-pending=true]:outline-dashed data-[drop-pending=true]:outline-primary/60 data-[drop-pending=true]:[&>td]:animate-pulse data-[drop-pending=true]:[&>td]:bg-primary/10 motion-reduce:data-[drop-pending=true]:[&>td]:animate-none"
       >
         <TableCell
           className="rounded-l-2xl bg-muted/70 py-2 pr-0 pl-2 font-semibold text-foreground"
@@ -74,6 +75,9 @@ export function CollapsibleCategoryGroup({
                 <ChevronDownIcon className={`size-4 transition-transform ${expanded ? "" : "-rotate-90"}`} />
               </span>
               <span className="truncate">{category}</span>
+              {receivingDrop ? (
+                <Loader2Icon aria-hidden="true" className="size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none" />
+              ) : null}
             </button>
             {!hasCategoryActionInTotal && categoryAction}
           </div>

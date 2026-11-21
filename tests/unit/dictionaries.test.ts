@@ -152,6 +152,7 @@ describe("expense category drag copy", () => {
     const { actions, validation } = dictionaries[locale]
     expect(actions.moveCommitmentHint).toContain(locale === "es" ? "Editar" : "Edit")
     expect(actions.movingCommitment.length).toBeGreaterThan(0)
+    expect(actions.movingCommitmentTo).toContain("{category}")
     expect(actions.commitmentMoved).toContain("{category}")
     expect(actions.moveCommitmentError.length).toBeGreaterThan(0)
     expect(validation.categoryUnavailable.length).toBeGreaterThan(0)
