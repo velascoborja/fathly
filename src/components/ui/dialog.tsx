@@ -61,7 +61,7 @@ function DialogContent({
         <div
           data-slot="dialog-scroll-area"
           className={cn(
-            "grid min-h-0 min-w-0 scroll-pt-16 gap-4 overflow-y-auto overscroll-contain p-5",
+            "grid min-h-0 min-w-0 auto-rows-max scroll-pt-16 gap-4 overflow-y-auto overscroll-contain p-5",
             showCloseButton && "[&>[data-slot=dialog-header]]:min-h-9 [&>[data-slot=dialog-header]]:pr-12"
           )}
         >
