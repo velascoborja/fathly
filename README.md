@@ -126,3 +126,36 @@ npx tsx scripts/repair-duplicate-households.ts --apply
 ```
 
 The repair only considers same-name households created within one second of an earlier household for the same owner, before the sharing release. It preserves households with budget entries, completed setup, changed plan settings, multiple members, or invitations. It rechecks under database locks and writes a private recovery backup in the system temporary directory before removal. Review households with data separately; the repair never merges them.
+
+## MCP server (AI assistants)
+
+Fathly exposes a read-only [Model Context Protocol](https://modelcontextprotocol.io) server so Claude or another MCP client can read the budgets of the households a user belongs to. It cannot change any data.
+
+- **Endpoint:** `POST /api/mcp` on the app's own deployment (`src/app/api/mcp/route.ts`). It uses the SDK's Streamable HTTP transport in stateless mode with JSON responses and `Cache-Control: no-store`. `GET` and `DELETE` return `405`.
+- **Authentication:** personal access tokens, created in **Settings → AI assistant access (MCP)**. Send one as `Authorization: Bearer fathly_mcp_…` or as `x-api-key: fathly_mcp_…` (claude.ai custom connectors can only set the latter). Only the SHA-256 hash and a short display prefix are stored; the token is shown once. Each user can have 10 tokens. Revoking a token deletes it, and tokens are deleted with the account.
+- **Scope:** a token belongs to a user and reads every household that user is a member of, whatever the role. Membership is checked on every call, so leaving a household removes access to it. Other members' details, invitations and the in-browser simulation are never exposed. MCP reads never create the active plan; a household without one returns a tool error.
+
+| Tool | Returns |
+|---|---|
+| `list_households` | The user's households with role, active plan, member and checkpoint counts |
+| `get_budget_summary` | Monthly deposits and expenses, monthly share of annual expenses, monthly result, share of the budget used, status (`surplus`, `low_margin`, `shortfall`), low monthly margin, and totals per category |
+| `list_deposits` | Deposits with status and notes, plus the active monthly total. Filter: `status` |
+| `list_commitments` | Expenses with amount, monthly amount, frequency, parts and notes, plus the active monthly total. Filters: `category`, `frequency`, `status`, `search` |
+| `list_checkpoints` | Checkpoints, newest first, with their totals |
+| `get_checkpoint` | One checkpoint's items and totals, and how the current budget differs from it |
+
+`householdId` is optional when the user belongs to one household; with several, the tools ask the client to call `list_households` first. `get_checkpoint` takes only `checkpointId`. Amounts are euros with 2 decimals (computed in cents with `src/lib/budget/math.ts`), ratios are fractions, and only `ACTIVE` items count toward totals.
+
+Code: token helpers in `src/lib/mcp/tokens.ts` and `src/server/mcp/tokens.ts`, session-free reads in `src/server/mcp/households.ts` and `src/server/budget-queries.ts`, tools in `src/server/mcp/server.ts`, result shaping in `src/lib/mcp/tool-data.ts`, Settings UI in `src/components/app/mcp-access-form.tsx`. Apply the `add_mcp_tokens` migration (`npx prisma migrate deploy`) before deploying.
+
+Connecting a client:
+
+- **claude.ai / Claude app** (Settings → Connectors → add custom connector): the endpoint URL, with header `x-api-key` set to the token.
+- **Claude Code:**
+
+  ```bash
+  claude mcp add --transport http fathly https://<your-domain>/api/mcp \
+    --header "Authorization: Bearer fathly_mcp_..."
+  ```
+
+Write tools are a later phase: they need the mutations in `src/server/actions.ts` extracted from the session (`requireUser`, cookies, `revalidatePath`), a token scope, and an `OWNER`/`EDITOR` role check.

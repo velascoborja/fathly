@@ -48,6 +48,7 @@ model User {
   sessions           Session[]
   memberships        HouseholdMember[]
   invitationsCreated HouseholdInvitation[]
+  mcpTokens          McpToken[]
   createdAt          DateTime              @default(now())
   updatedAt          DateTime              @updatedAt
 }
@@ -202,4 +203,17 @@ model HouseholdInvitation {
   createdBy   User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
   @@unique([householdId, email])
+}
+
+model McpToken {
+  id          String    @id @default(cuid())
+  userId      String
+  name        String
+  tokenHash   String    @unique
+  tokenPrefix String
+  createdAt   DateTime  @default(now())
+  lastUsedAt  DateTime?
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

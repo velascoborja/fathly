@@ -8,6 +8,7 @@ import { canEditBudget, safeReturnTo, selectHousehold } from "@/lib/household-ac
 import { auth } from "@/auth"
 import { getServerDictionary } from "@/lib/i18n/server"
 import { prisma } from "@/lib/prisma"
+import { getBudgetItems } from "@/server/budget-queries"
 
 export const requireUser = cache(async function requireUser(returnTo?: string) {
   const session = await auth()
@@ -202,45 +203,4 @@ export async function getCheckpointData(checkpointId: string) {
     activeCommitments: activeItems.commitments,
     checkpoint,
   }
-}
-
-function getBudgetItems(householdId: string, planId: string) {
-  return Promise.all([
-    prisma.deposit.findMany({
-      where: {
-        householdId,
-        planId,
-      },
-      orderBy: [
-        {
-          sortOrder: "asc",
-        },
-        {
-          createdAt: "asc",
-        },
-      ],
-    }),
-    prisma.commitment.findMany({
-      where: {
-        householdId,
-        planId,
-      },
-      orderBy: [
-        {
-          sortOrder: "asc",
-        },
-        {
-          createdAt: "asc",
-        },
-      ],
-      include: {
-        parts: {
-          orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-        },
-      },
-    }),
-  ]).then(([deposits, commitments]) => ({
-    deposits,
-    commitments,
-  }))
 }
